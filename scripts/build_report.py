@@ -3,7 +3,7 @@
 Strictly enforces Section 1.3 and Canvas formatting guidelines:
 - Paper size: A4 (210 mm x 297 mm = 11906 x 16838 twips)
 - Margins: 2.5 cm all around (1417 twips)
-- Font: Times New Roman, 12 pt (24 half-points) for body text
+- Font: Times New Roman, 12 pt for text, tables, captions, and page numbers
 - Spacing: single-line spacing (240 twips)
 - Length: 4-6 pages excluding references (References start on a dedicated final page)
 """
@@ -18,8 +18,6 @@ import xml.sax.saxutils as sax
 import zipfile
 from pathlib import Path
 from typing import List, Optional, Tuple
-
-import pymupdf
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 REPORT_DIR = PROJECT_ROOT / "report"
@@ -40,34 +38,52 @@ class DocxBuilder:
         self.images: List[Tuple[str, Path]] = []  # (rId, path)
         self._img_counter = 0
         self._docpr_id = 1
+        self.links: List[Tuple[str, str]] = []
 
-    def add_title_block(self, title: str, subtitle: str, authors: str, repo_line: str) -> None:
+    def add_title_block(
+        self, title: str, subtitle: str, authors: str, repository_url: str, code_commit: str
+    ) -> None:
+        self.links.extend([
+            ("rIdRepository", repository_url),
+            ("rIdCodeCommit", f"{repository_url}/tree/{code_commit}"),
+        ])
         self.body_xml.append(
             f"""<w:p>
-              <w:pPr><w:jc w:val="center"/><w:spacing w:before="0" w:after="40" w:line="240" w:lineRule="auto"/></w:pPr>
-              <w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/><w:b/><w:sz w:val="28"/><w:szCs w:val="28"/></w:rPr>
+              <w:pPr><w:pStyle w:val="Title"/><w:jc w:val="center"/><w:spacing w:before="0" w:after="40" w:line="240" w:lineRule="auto"/></w:pPr>
+              <w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/><w:b/><w:sz w:val="24"/><w:szCs w:val="24"/></w:rPr>
               <w:t>{_esc(title)}</w:t></w:r>
             </w:p>"""
         )
         self.body_xml.append(
             f"""<w:p>
               <w:pPr><w:jc w:val="center"/><w:spacing w:before="0" w:after="30" w:line="240" w:lineRule="auto"/></w:pPr>
-              <w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/><w:sz w:val="22"/><w:szCs w:val="22"/></w:rPr>
+              <w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/><w:sz w:val="24"/><w:szCs w:val="24"/></w:rPr>
               <w:t>{_esc(subtitle)}</w:t></w:r>
             </w:p>"""
         )
         self.body_xml.append(
             f"""<w:p>
               <w:pPr><w:jc w:val="center"/><w:spacing w:before="0" w:after="20" w:line="240" w:lineRule="auto"/></w:pPr>
-              <w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/><w:sz w:val="22"/><w:szCs w:val="22"/></w:rPr>
+              <w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/><w:sz w:val="24"/><w:szCs w:val="24"/></w:rPr>
               <w:t>{_esc(authors)}</w:t></w:r>
             </w:p>"""
         )
         self.body_xml.append(
             f"""<w:p>
+              <w:pPr><w:jc w:val="center"/><w:spacing w:before="0" w:after="20" w:line="240" w:lineRule="auto"/></w:pPr>
+              <w:r><w:t xml:space="preserve">Code repository </w:t></w:r>
+              <w:hyperlink r:id="rIdRepository">
+                <w:r><w:rPr><w:u w:val="single"/></w:rPr><w:t>{_esc(repository_url)}</w:t></w:r>
+              </w:hyperlink>
+            </w:p>"""
+        )
+        self.body_xml.append(
+            f"""<w:p>
               <w:pPr><w:jc w:val="center"/><w:spacing w:before="0" w:after="100" w:line="240" w:lineRule="auto"/></w:pPr>
-              <w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/><w:i/><w:sz w:val="20"/><w:szCs w:val="20"/></w:rPr>
-              <w:t>{_esc(repo_line)}</w:t></w:r>
+              <w:r><w:t xml:space="preserve">Code commit </w:t></w:r>
+              <w:hyperlink r:id="rIdCodeCommit">
+                <w:r><w:rPr><w:u w:val="single"/></w:rPr><w:t>{_esc(code_commit)}</w:t></w:r>
+              </w:hyperlink>
             </w:p>"""
         )
 
@@ -149,7 +165,6 @@ class DocxBuilder:
         self.add_paragraph(
             [(caption, False, True)],
             space_after=80,
-            size_half_pt=20,
             align="both",
         )
 
@@ -159,12 +174,11 @@ class DocxBuilder:
         rows: List[List[str]],
         col_widths_twips: List[int],
         caption: str,
-        font_half_pt: int = 19,
     ) -> None:
         self.body_xml.append(
             f"""<w:p>
               <w:pPr><w:jc w:val="left"/><w:keepNext/><w:spacing w:before="0" w:after="30" w:line="240" w:lineRule="auto"/></w:pPr>
-              <w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/><w:b/><w:sz w:val="20"/><w:szCs w:val="20"/></w:rPr>
+              <w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/><w:b/><w:sz w:val="24"/><w:szCs w:val="24"/></w:rPr>
               <w:t xml:space="preserve">{_esc(caption)}</w:t></w:r>
             </w:p>"""
         )
@@ -183,18 +197,18 @@ class DocxBuilder:
                     br = "<w:br/>" if li > 0 else ""
                     runs_xml.append(
                         f'<w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/>'
-                        f'{b_tag}<w:sz w:val="{font_half_pt}"/><w:szCs w:val="{font_half_pt}"/></w:rPr>'
+                        f'{b_tag}<w:sz w:val="24"/><w:szCs w:val="24"/></w:rPr>'
                         f'{br}<w:t xml:space="preserve">{_esc(line)}</w:t></w:r>'
                     )
                 tcs.append(
                     f"""<w:tc>
                       <w:tcPr>
-                        <w:tcW w:w="{w}" w:type="dxa"/>{shd}
+                        <w:tcW w:w="{w}" w:type="dxa"/>{shd}<w:vAlign w:val="center"/>
                         <w:tcMar><w:top w:w="30" w:type="dxa"/><w:bottom w:w="30" w:type="dxa"/>
                         <w:left w:w="35" w:type="dxa"/><w:right w:w="35" w:type="dxa"/></w:tcMar>
                       </w:tcPr>
                       <w:p>
-                        <w:pPr><w:jc w:val="{jc}"/>{keep_tag}<w:spacing w:before="0" w:after="0" w:line="220" w:lineRule="auto"/></w:pPr>
+                        <w:pPr><w:jc w:val="{jc}"/>{keep_tag}<w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/></w:pPr>
                         {"".join(runs_xml)}
                       </w:p>
                     </w:tc>"""
@@ -211,6 +225,7 @@ class DocxBuilder:
               <w:tblPr>
                 <w:tblW w:w="{total_w}" w:type="dxa"/>
                 <w:jc w:val="center"/>
+                <w:tblLayout w:type="fixed"/>
                 <w:tblBorders>
                   <w:top w:val="single" w:sz="8" w:space="0" w:color="222222"/>
                   <w:bottom w:val="single" w:sz="8" w:space="0" w:color="222222"/>
@@ -224,7 +239,7 @@ class DocxBuilder:
         )
         # Small spacer after table
         self.body_xml.append(
-            '<w:p><w:pPr><w:spacing w:before="0" w:after="60" w:line="120" w:lineRule="auto"/></w:pPr></w:p>'
+            '<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/></w:pPr></w:p>'
         )
 
     def save(self, out_path: Path) -> None:
@@ -248,18 +263,12 @@ class DocxBuilder:
 <w:ftr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
   <w:p>
     <w:pPr><w:jc w:val="center"/><w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/></w:pPr>
-    <w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/><w:color w:val="555555"/><w:sz w:val="20"/><w:szCs w:val="20"/></w:rPr>
-      <w:t xml:space="preserve">CS5491 Final Project Report — Page </w:t></w:r>
-    <w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/><w:color w:val="555555"/><w:sz w:val="20"/><w:szCs w:val="20"/></w:rPr>
-      <w:fldChar w:fldCharType="begin"/></w:r>
-    <w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/><w:color w:val="555555"/><w:sz w:val="20"/><w:szCs w:val="20"/></w:rPr>
-      <w:instrText xml:space="preserve"> PAGE </w:instrText></w:r>
-    <w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/><w:color w:val="555555"/><w:sz w:val="20"/><w:szCs w:val="20"/></w:rPr>
-      <w:fldChar w:fldCharType="separate"/></w:r>
-    <w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/><w:color w:val="555555"/><w:sz w:val="20"/><w:szCs w:val="20"/></w:rPr>
-      <w:t>1</w:t></w:r>
-    <w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/><w:color w:val="555555"/><w:sz w:val="20"/><w:szCs w:val="20"/></w:rPr>
-      <w:fldChar w:fldCharType="end"/></w:r>
+    <w:r><w:t xml:space="preserve">CS5491 Final Project Report - Page </w:t></w:r>
+    <w:r><w:fldChar w:fldCharType="begin"/></w:r>
+    <w:r><w:instrText xml:space="preserve"> PAGE </w:instrText></w:r>
+    <w:r><w:fldChar w:fldCharType="separate"/></w:r>
+    <w:r><w:t>1</w:t></w:r>
+    <w:r><w:fldChar w:fldCharType="end"/></w:r>
   </w:p>
 </w:ftr>"""
 
@@ -267,6 +276,12 @@ class DocxBuilder:
             '<Relationship Id="rIdStyles" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>',
             '<Relationship Id="rIdFooter" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/>',
         ]
+        for rid, url in self.links:
+            rels_entries.append(
+                f'<Relationship Id="{rid}" Type="http://schemas.openxmlformats.org/'
+                'officeDocument/2006/relationships/hyperlink" '
+                f'Target={sax.quoteattr(url)} TargetMode="External"/>'
+            )
         for rid, img_path in self.images:
             rels_entries.append(
                 f'<Relationship Id="{rid}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/{img_path.name}"/>'
@@ -306,6 +321,10 @@ class DocxBuilder:
       <w:pPr><w:spacing w:before="0" w:after="60" w:line="240" w:lineRule="auto"/></w:pPr>
     </w:pPrDefault>
   </w:docDefaults>
+  <w:style w:type="paragraph" w:styleId="Title">
+    <w:name w:val="Title"/>
+    <w:rPr><w:b/><w:color w:val="000000"/></w:rPr>
+  </w:style>
 </w:styles>"""
 
         with zipfile.ZipFile(out_path, "w", zipfile.ZIP_DEFLATED) as zf:
@@ -319,7 +338,8 @@ class DocxBuilder:
                 zf.write(img_path, f"word/media/{img_path.name}")
 
 
-def build_report() -> Tuple[Path, Path]:
+def build_docx() -> Path:
+    """Write the formatted, editable report from the saved figure assets."""
     doc = DocxBuilder()
 
     # Title block with course label, group members, and public repository URL
@@ -327,7 +347,8 @@ def build_report() -> Tuple[Path, Path]:
         title="Thoughts Augmented FunSearch for Online Bin Packing",
         subtitle="CS5491 Final Project Report",
         authors="CHEN Yanhe (72655889)   |   REN Xiaoyang (72655515)",
-        repo_line="Code Repository: https://github.com/chen-yanhe/5491 (tag: final)   |   Model: DeepSeek-V4.1-Flash (deepseek-flash, thinking disabled)",
+        repository_url="https://github.com/chen-yanhe/5491",
+        code_commit="c96454bf64c4e079f198201d9d3328b0d5eab658",
     )
 
     # 1. Motivation & Problem Statement
@@ -372,9 +393,10 @@ def build_report() -> Tuple[Path, Path]:
             (", and ", False, False),
             ("(C) code + structured 3-field strategy cards", True, False),
             (
-                " under an identical 500,000-token budget per run (counting all input, output, and repair tokens). "
-                "Comparing B vs. A isolates description overhead and net benefit; comparing C vs. B isolates "
-                "the effect of rigid schema structuring.",
+                " under a shared nominal allowance of 500,000 tokens per run, including input, output, "
+                "and repairs. Comparing B with A measures the net benefit of descriptions under the "
+                "budget. Comparing C with B measures the effect of requiring the structured fields "
+                "and their prescribed content.",
                 False, False,
             ),
         ]
@@ -420,11 +442,11 @@ def build_report() -> Tuple[Path, Path]:
             (
                 "Using the FunSearch Weibull(k=3, scale=45, C=100) generator with disjoint RNG seeds, we "
                 "create search/validation/test splits of 100/50/200 sequences (1,000 items each). Prompts "
-                "freeze after a separate 20k-token pilot. Across the 15 main runs (5 seeds 101-505 x "
-                "500,000 tokens per arm), the search issued 4,891 LLM calls and 7,516,527 total tokens "
-                "including repairs ($3.76 USD, well within our $15 budget; call count exceeded our "
-                "proposal's 3,000-call planning estimate because evolved functions were concise). "
-                "Validation selects one finalist per (arm, seed); all choices freeze before single-pass "
+                "freeze after a separate 20,000-token pilot. The 15 main runs used 4,891 LLM calls and "
+                "7,516,527 tokens including repairs, at an estimated cost of $3.76 within the $15 budget. "
+                "The call count exceeded the proposal's 3,000-call estimate. Completing the last "
+                "request put each run at 500,269 to 502,442 tokens. Validation selects one finalist "
+                "per (arm, seed). All choices freeze before single-pass "
                 "evaluation on Weibull Test (200 sequences) and two out-of-distribution generalization "
                 "sets: Uniform U[20,100], C=150 (100 x 1,000 items) and official OR-Library "
                 "binpack1-binpack4 (u120, u250, u500, u1000; 80 instances, C=150) with fixed seeded "
@@ -446,10 +468,9 @@ def build_report() -> Tuple[Path, Path]:
         [
             ("Validation trajectory and frozen test performance. ", True, False),
             (
-                "Figure 1 shows validation quality vs. cumulative token usage across the 500k budget. "
-                "Arm C gains slightly faster in the first 50k tokens (-0.18%) but plateaus early around "
-                "-0.37%. Arm A reaches -0.55% and stalls after 200k tokens. In contrast, Arm B continues "
-                "discovering stronger heuristics throughout the entire budget, reaching -0.78% with the "
+                "Figure 1 shows validation quality at shared token checkpoints. Arm C reached -0.18% "
+                "by 50,000 tokens and ended at -0.37%. Arm A improved more slowly after 200,000 tokens "
+                "and ended at -0.55%. Arm B continued to improve at later checkpoints, reaching -0.78% with the "
                 "lowest cross-seed variance. Table 1 and Figure 2 confirm this mean ranking on the frozen "
                 "Weibull Test and Uniform generalization benchmarks: Arm B achieves the lowest mean bin "
                 "count on both benchmarks (-0.781% ± 0.206% on Weibull Test; -1.014% ± 0.374% on Uniform). "
@@ -459,7 +480,7 @@ def build_report() -> Tuple[Path, Path]:
                 "p = 0.044; unadjusted across benchmarks and imprecise with n = 5), whereas B − A "
                 "(-0.229%, 95% CI [-0.558%, +0.102%], p = 0.296) is not statistically resolved at the "
                 "seed level despite Arm B outperforming Arm A on 4/5 seeds. The narrower instance-level "
-                "intervals in Table 1 describe test-set uncertainty conditional on these five frozen "
+                "intervals in Table 2 describe test-set uncertainty conditional on these five frozen "
                 "finalists per arm, not variation across fresh searches.",
                 False, False,
             ),
@@ -468,93 +489,70 @@ def build_report() -> Tuple[Path, Path]:
 
     doc.add_image(
         FIGURES_DIR / "fig1_val_curve.png",
-        width_cm=12.2,
-        height_cm=6.7,
-        caption="Figure 1: Validation quality (% diff vs. Best Fit; lower is better) vs. cumulative token budget (including prompt, completion, and repair tokens). Solid lines and shaded bands show mean ± SD across 5 seeds.",
+        width_cm=14.6,
+        height_cm=8.5,
+        caption="Figure 1. Mean validation difference from Best Fit by token budget. Shaded bands show standard deviations across five seeds.",
     )
 
     # Table 1: Main Test & Generalization Summary
     doc.add_table(
-        headers=[
-            "Benchmark (N, C)",
-            "FF vs BF",
-            "Arm A (Code)",
-            "Arm B (Free)",
-            "Arm C (Card)",
-            "C − B [95% CI]*",
-            "B − A [95% CI]*",
-        ],
+        headers=["Benchmark", "First Fit", "A", "B", "C"],
         rows=[
-            [
-                "Weibull (200, 100)",
-                "+0.450%",
-                "-0.552 ± 0.327%",
-                "-0.781 ± 0.206%",
-                "-0.381 ± 0.356%",
-                "S: +0.400 [+0.134, +0.627]\nI: +0.399 [+0.378, +0.422]",
-                "S: -0.229 [-0.558, +0.102]\nI: -0.228 [-0.248, -0.208]",
-            ],
-            [
-                "Uniform (100, 150)",
-                "+0.362%",
-                "-0.793 ± 0.598%",
-                "-1.014 ± 0.374%",
-                "-0.585 ± 0.571%",
-                "S: +0.429 [+0.015, +0.843]\nI: +0.430 [+0.391, +0.469]",
-                "S: -0.221 [-0.762, +0.316]\nI: -0.221 [-0.257, -0.184]",
-            ],
-            [
-                "OR-Lib (80, 150)",
-                "+0.430%",
-                "-0.475 ± 0.367%",
-                "-0.516 ± 0.471%",
-                "-0.368 ± 0.337%",
-                "S: +0.148 [-0.296, +0.531]\nI: -0.235 [-0.424, -0.057]",
-                "S: -0.040 [-0.426, +0.307]\nI: +0.191 [+0.055, +0.334]",
-            ],
+            ["Weibull", "+0.450", "-0.552 ± 0.327", "-0.781 ± 0.206", "-0.381 ± 0.356"],
+            ["Uniform", "+0.362", "-0.793 ± 0.598", "-1.014 ± 0.374", "-0.585 ± 0.571"],
+            ["OR-Library", "+0.430", "-0.475 ± 0.367", "-0.516 ± 0.471", "-0.368 ± 0.337"],
         ],
-        col_widths_twips=[1340, 740, 1080, 1080, 1080, 1860, 1860],
-        caption="Table 1: Frozen test & generalization % diff vs. Best Fit (BF means: Weibull 421.29, Uniform 420.23, OR-Lib 197.76; L1 bounds: 402.51, 400.87, 188.09). *Paired bootstrap 95% CIs (percentage points): S = seed-level across 5 matched search seeds (primary basis for claims); I = instance-level conditional on the 5 frozen finalists per arm. Positive C − B means C uses more bins than B; negative B − A means B uses fewer bins than A.",
-        font_half_pt=16,
+        col_widths_twips=[1770, 1320, 1980, 1980, 1980],
+        caption="Table 1. Test percentage difference from Best Fit. A, B and C show mean ± SD across five seeds.",
+    )
+    doc.add_paragraph(
+        [("Mean Best Fit counts were 421.29 on Weibull, 420.23 on Uniform and 197.76 on OR-Library. "
+          "Their mean L1 lower bounds were 402.51, 400.87 and 188.09, respectively.", False, False)]
     )
 
-    # Table 2: Per-Seed Weibull Test + Search Efficiency side-by-side compactly
     doc.add_table(
-        headers=[
-            "Arm",
-            "Seed 101",
-            "Seed 202",
-            "Seed 303",
-            "Seed 404",
-            "Seed 505",
-            "Cands",
-            "1st-Valid",
-            "Tok/Cand",
-            "Cost ($)",
-            "Time (s)",
-        ],
+        headers=["Benchmark", "Unit", "C − B", "B − A"],
         rows=[
-            ["A", "-0.514%", "-0.802%", "-0.695%", "-0.750%", "0.000%", "332.6", "96.8%", "1,523", "1.29", "2,286"],
-            ["B", "-0.921%", "-0.446%", "-0.974%", "-0.779%", "-0.784%", "326.6", "99.9%", "1,536", "1.24", "2,049"],
-            ["C", "-0.538%", "-0.045%", "-0.463%", "-0.853%", "-0.007%", "309.2", "99.9%", "1,625", "1.23", "1,874"],
+            ["Weibull", "Seed", "+0.400 [+0.134, +0.627]", "-0.229 [-0.558, +0.102]"],
+            ["Weibull", "Instance", "+0.399 [+0.378, +0.422]", "-0.228 [-0.248, -0.208]"],
+            ["Uniform", "Seed", "+0.429 [+0.015, +0.843]", "-0.221 [-0.762, +0.316]"],
+            ["Uniform", "Instance", "+0.430 [+0.391, +0.469]", "-0.221 [-0.257, -0.184]"],
+            ["OR-Library", "Seed", "+0.148 [-0.296, +0.531]", "-0.040 [-0.426, +0.307]"],
+            ["OR-Library", "Instance", "-0.235 [-0.424, -0.057]", "+0.191 [+0.055, +0.334]"],
         ],
-        col_widths_twips=[480, 850, 850, 850, 850, 850, 680, 820, 880, 780, 820],
-        caption="Table 2: Per-seed Weibull Test diff vs. Best Fit (left) and 5-seed search efficiency, total arm cost, and mean wall-clock time per run (right). Overall validity after repair: A 99.0%, B 99.9%, C 99.9%. By-seed paired t-test p-values: Weibull C − B 0.044, B − A 0.296; Uniform C − B 0.150, B − A 0.516; OR-Library C − B 0.568, B − A 0.857.",
-        font_half_pt=17,
+        col_widths_twips=[1510, 1100, 3220, 3220],
+        caption="Table 2. Paired differences and 95% bootstrap intervals in percentage points. A positive C − B favors B.",
+    )
+
+    doc.add_table(
+        headers=["Seed", "A", "B", "C"],
+        rows=[
+            ["101", "-0.514%", "-0.921%", "-0.538%"],
+            ["202", "-0.802%", "-0.446%", "-0.045%"],
+            ["303", "-0.695%", "-0.974%", "-0.463%"],
+            ["404", "-0.750%", "-0.779%", "-0.853%"],
+            ["505", "0.000%", "-0.784%", "-0.007%"],
+        ],
+        col_widths_twips=[1300, 2550, 2550, 2550],
+        caption="Table 3. Weibull test difference from Best Fit for each search seed.",
+    )
+    doc.add_paragraph(
+        [("For C − B and B − A, respectively, the paired seed-level t-tests gave p = 0.044 and 0.296 "
+          "on Weibull, 0.150 and 0.516 on Uniform, and 0.568 and 0.857 on OR-Library.", False, False)]
     )
 
     doc.add_image(
         FIGURES_DIR / "fig2_test_generalization.png",
         width_cm=14.4,
         height_cm=6.8,
-        caption="Figure 2: Frozen finalist performance (% diff vs. Best Fit) across Weibull Test, Uniform, and OR-Library benchmarks. Bars indicate 5-seed mean ± SD; black markers show all individual seed finalists. The overlap, especially between Arms B and A, reflects the seed-level uncertainty in Tables 1–2; instance-level CIs are narrower because they condition on these five searches.",
+        caption="Figure 2. Test performance relative to Best Fit. Bars show means and standard deviations across five seeds. Dots show individual seed results.",
     )
 
     doc.add_paragraph(
         [
             ("Horizon-length generalization on OR-Library. ", True, False),
             (
-                "Table 1 reveals a striking nuance on OR-Library: Arm B still achieves the lowest overall "
+                "Tables 1 and 2 show how weighting affects the OR-Library comparison. Arm B achieves the lowest overall "
                 "mean bin count (196.743, -0.516% vs. Arm A 196.822 and Arm C 197.035), yet the unweighted "
                 "per-instance percentage favors Arm C (C − B = -0.235%). Decomposing OR-Library by sequence "
                 "length explains why: all heuristics were evolved on 1,000-item streams, where opening an "
@@ -577,11 +575,25 @@ def build_report() -> Tuple[Path, Path]:
     # 4. Mechanistic Analysis & Consistency Audit
     doc.add_heading("4. Mechanistic Insights, Consistency Audit, and Discussion")
 
+    doc.add_table(
+        headers=["Arm", "Candidates", "First try", "Tok./cand.", "Cost (USD)", "Time (s)"],
+        rows=[
+            ["A", "332.6", "96.8%", "1,523", "1.29", "2,286"],
+            ["B", "326.6", "99.9%", "1,536", "1.24", "2,049"],
+            ["C", "309.2", "99.9%", "1,625", "1.23", "1,874"],
+        ],
+        col_widths_twips=[690, 1760, 1550, 1730, 1720, 1590],
+        caption="Table 4. Mean search efficiency per run and total cost per arm.",
+    )
+    doc.add_paragraph(
+        [("After repairs, validity reached 99.0% for A and 99.9% for both B and C.", False, False)]
+    )
+
     doc.add_image(
         FIGURES_DIR / "fig3_search_efficiency.png",
         width_cm=13.4,
         height_cm=6.1,
-        caption="Figure 3: Execution validity with repair recovery (left) and mean token breakdown per candidate (right) across 5 seeds per arm (4,842 total candidates; 4,824 valid).",
+        caption="Figure 3. Execution validity and mean token use per candidate. Of 4,842 candidates, 4,824 were valid after repair.",
     )
 
     doc.add_paragraph(
@@ -626,34 +638,24 @@ def build_report() -> Tuple[Path, Path]:
     )
 
     doc.add_table(
-        headers=[
-            "Arm",
-            "Parent Sim.",
-            "Beat BF (%)",
-            "≤ -0.5% (%)",
-            "Trunc. >80w",
-            "Audit Aligned",
-            "Partial",
-            "Misaligned",
-        ],
+        headers=["Arm", "Parent similarity", "Beat BF", "≥0.5% fewer bins", "Truncated"],
         rows=[
-            ["A (Code-only)", "0.409", "41.9%", "9.6%", "—", "—", "—", "—"],
-            ["B (Free-form)", "0.340", "42.3%", "22.1%", "6.6%", "11 / 15 (73.3%)", "4 / 15", "0 / 15"],
-            ["C (Structured)", "0.426", "52.6%", "7.0%", "20.4%", "10 / 15 (66.7%)", "3 / 15", "2 / 15"],
+            ["A", "0.409", "41.9%", "9.6%", "-"],
+            ["B", "0.340", "42.3%", "22.1%", "6.6%"],
+            ["C", "0.426", "52.6%", "7.0%", "20.4%"],
         ],
-        col_widths_twips=[1350, 1020, 1050, 1080, 1050, 1500, 950, 1070],
-        caption="Table 3: Mechanistic search diagnostics across all 4,824 valid candidates (left) and manual Card-Code consistency audit on 30 stratified samples (15 per arm, right).",
-        font_half_pt=17,
+        col_widths_twips=[700, 2310, 1420, 2560, 2000],
+        caption="Table 5. Search diagnostics for the 4,824 valid candidates.",
     )
 
     doc.add_paragraph(
         [
             ("Card-code consistency audit and limitations. ", True, False),
             (
-                "Auditing 30 stratified (strategy, code) pairs (15 B, 15 C; Table 3) revealed that strict "
-                "formatting did not guarantee semantic faithfulness: Arm B achieved 11/15 fully aligned "
-                "and 0/15 misaligned (partial cases involved claiming to drop fixed bands while retaining "
-                "them), whereas Arm C had 10/15 aligned and 2/15 misaligned—including a sign inversion "
+                "The audit covered 30 stratified strategy-code pairs, 15 each from B and C. In B, 11 pairs "
+                "were fully aligned, 4 were partially aligned, and none were misaligned. Some partial cases "
+                "claimed to drop fixed bands that remained in the code. In C, 10 pairs were fully aligned, "
+                "3 were partially aligned, and 2 were misaligned. The latter included a sign inversion "
                 "(claiming a quadratic mid-residual penalty while coding +0.02*r^2) and a clipping bug "
                 "(claiming ratio**0.6 multi-copy scaling while np.minimum(ratio**0.6, 1.0) collapsed to "
                 "constant 1.0 for rem ≥ item). Limitations include testing one LLM family (DeepSeek-V4.1-Flash), "
@@ -675,8 +677,7 @@ def build_report() -> Tuple[Path, Path]:
         [
             ("Reproducibility and public artifacts. ", True, False),
             (
-                "All code and experimental artifacts are publicly archived at https://github.com/chen-yanhe/5491 "
-                "(tag: final), including all source modules, unit tests (pytest -v), frozen benchmark splits, "
+                "The submitted repository contains all source modules, unit tests (pytest -v), frozen benchmark splits, "
                 "complete JSONL search logs for all 15 main runs (retaining every generated strategy text, "
                 "code candidate, repair event, and token accounting record), all 15 frozen finalists, and the "
                 "30-sample manual consistency audit. Every table, confidence interval, and figure in this "
@@ -702,9 +703,14 @@ def build_report() -> Tuple[Path, Path]:
         doc.add_paragraph([(r, False, False)], space_after=80, size_half_pt=24, align="left", hanging_indent=360)
 
     docx_path = REPORT_DIR / "final_report.docx"
-    pdf_path = REPORT_DIR / "final_report.pdf"
     doc.save(docx_path)
+    return docx_path
 
+
+def build_report() -> Tuple[Path, Path]:
+    """Generate the editable report and convert it to the submission PDF."""
+    docx_path = build_docx()
+    pdf_path = REPORT_DIR / "final_report.pdf"
     if not SOFFICE_EXE.exists():
         raise FileNotFoundError(f"LibreOffice not found at {SOFFICE_EXE}")
 
@@ -730,19 +736,7 @@ def build_report() -> Tuple[Path, Path]:
         shutil.rmtree(tmp_out_dir, ignore_errors=True)
         shutil.rmtree(lo_profile, ignore_errors=True)
 
-    # Verify PDF page count, dimensions, and render preview PNGs
-    pdf_doc = pymupdf.open(pdf_path)
-    print(f"Generated {pdf_path} | Total pages: {len(pdf_doc)}")
-    preview_dir = REPORT_DIR / "page_previews"
-    if preview_dir.exists():
-        shutil.rmtree(preview_dir)
-    preview_dir.mkdir(parents=True, exist_ok=True)
-    for i, page in enumerate(pdf_doc):
-        rect = page.rect
-        print(f"  Page {i+1}: {rect.width*25.4/72:.1f} mm x {rect.height*25.4/72:.1f} mm")
-        pix = page.get_pixmap(dpi=150)
-        pix.save(preview_dir / f"page_{i+1}.png")
-    pdf_doc.close()
+    print(f"Generated {pdf_path}")
     return docx_path, pdf_path
 
 
