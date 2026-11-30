@@ -1,0 +1,13 @@
+{
+  "arm": "C",
+  "seed": 101,
+  "code": "import numpy as np\n\n\ndef priority(item: float, bins: np.ndarray) -> np.ndarray:\n    rem = bins - item\n\n    # Best Fit core: favor smallest residual.\n    base = -rem\n\n    # Graded bonus: residual can fit another copy (or more) of current item.\n    useful = np.where(rem >= item, rem, 0.0)\n\n    # Soft penalty on tiny unusable fragments.\n    tiny = np.where((rem > 0.0) & (rem < item), item - rem, 0.0)\n\n    # Smooth near-exact-fit bonus, width scaled to item.\n    exact = np.exp(-rem / (0.10 * item + 1e-9))\n\n    # Mild bonus for residuals near half-bin: consolidates medium gaps.\n    half = np.exp(-((rem - 50.0) / 25.0) ** 2)\n\n    return base + 1.0 * useful - 0.35 * tiny + 0.45 * exact + 0.15 * half",
+  "strategy_text": "Packing rule: Best Fit core with graded useful-residual bonus, soft fragment penalty, and exact-fit bonus whose width scales with residual magnitude; add a mild bonus for residuals near half the bin to consolidate medium gaps.\nChange from parent: Widened exact term (0.08→0.10·item), rebalanced weights (useful 0.9→1.0, exact 0.5→0.45), plus small half-bin alignment term.\nExpected tradeoff: Better gap consolidation than v1 (419.03); risk of preferring medium residuals over tighter fits on some sequences.",
+  "step": 158,
+  "cumulative_tokens": 239315,
+  "search_mean_bins": 418.5,
+  "search_rel_diff_bf": -0.5702066999287188,
+  "code_hash": "1f9e18e97b337be5",
+  "val_mean_bins": 419.4,
+  "val_rel_diff_bf": -0.5454114299264907
+}

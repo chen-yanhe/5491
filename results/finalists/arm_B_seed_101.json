@@ -1,0 +1,13 @@
+{
+  "arm": "B",
+  "seed": 101,
+  "code": "import numpy as np\n\n\ndef priority(item: float, bins: np.ndarray) -> np.ndarray:\n    r = np.maximum(bins - item, 0.0)\n    t = r / 100.0\n\n    # Near-exact closure: strongly rewarded, more so for large items.\n    close = np.exp(-((r / 1.2) ** 2))\n    close_w = 1.0 + 0.7 * min(item, 100.0) / 100.0\n\n    # Reward residuals that remain flexible for future items.\n    flex = np.clip((r - 55.0) / 45.0, 0.0, 1.0)\n\n    # Usability: monotone ability to host future items, saturating.\n    usable = np.minimum(r, 100.0) / 100.0\n\n    # Dead-zone penalty: slivers too small to be useful, too big to close.\n    dead = -np.exp(-((r - 13.0) / 7.5) ** 2) * 0.75\n\n    # Mild Best-Fit tiebreak: prefer tighter fits among equals.\n    tight = -0.12 * t\n\n    return close_w * close + 0.85 * flex + 0.65 * usable + dead + tight",
+  "strategy_text": "Use a residual-targeting score tuned to capacity 100. Reward near-exact closure strongly (scaled by item size), reward residuals that are either large (flexible for future items) or nearly-closing, and penalize mid-size slivers that fragment capacity. Add a Best-Fit tiebreak so, among comparable residuals, the tightest fit wins. Hypothesis: emphasizing closure plus flexible-large residuals over the dead-zone sliver range reduces fragmentation versus the parents.",
+  "step": 231,
+  "cumulative_tokens": 319823,
+  "search_mean_bins": 416.99,
+  "search_rel_diff_bf": -0.9289617486338723,
+  "code_hash": "34f8facbe0b19736",
+  "val_mean_bins": 417.74,
+  "val_rel_diff_bf": -0.939056201090818
+}

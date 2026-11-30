@@ -1,0 +1,13 @@
+{
+  "arm": "A",
+  "seed": 505,
+  "code": "import numpy as np\n\n\ndef priority(item: float, bins: np.ndarray) -> np.ndarray:\n    \"\"\"Return priority scores for feasible open bins; highest score wins.\"\"\"\n    return -(bins - item)\n",
+  "strategy_text": "",
+  "step": 0,
+  "cumulative_tokens": 0,
+  "search_mean_bins": null,
+  "search_rel_diff_bf": 0.0,
+  "code_hash": "__seed__",
+  "val_mean_bins": 421.7,
+  "val_rel_diff_bf": 0.0
+}

@@ -1,0 +1,13 @@
+{
+  "arm": "A",
+  "seed": 202,
+  "code": "import numpy as np\n\ndef priority(item: float, bins: np.ndarray) -> np.ndarray:\n    rem = bins - item\n\n    # Best-fit core: smaller remainders are strongly preferred.\n    score = 1.0 / (rem + 0.5)\n\n    # Strong bonus for exact fit.\n    score += 10.0 * (rem < 1e-12)\n\n    # Prefer remainders that can still fit an item of the current size.\n    # This avoids creating bins that become \"dead\" for similar-sized items.\n    fit_gate = 1.0 / (1.0 + np.exp(-(rem - item) / (0.25 * item + 0.25)))\n    score += 0.9 * fit_gate\n\n    # Penalize the dead zone just below the current item size.\n    safe_rem = np.clip(rem, 0.0, None)\n    width = 0.4 * item + 0.5\n    score -= 0.7 * np.exp(-((safe_rem - 0.5 * item) ** 2) / (2.0 * width * width))\n\n    # Discourage leaving tiny slivers (hard to reuse, waste capacity).\n    score -= 0.6 * np.exp(-(safe_rem * safe_rem) / 2.0)\n\n    # Mild preference for moderately large, flexible remainders near half capacity.\n    score += 0.06 * np.exp(-((rem - 50.0) ** 2) / (2.0 * 20.0 * 20.0))\n\n    # Slight preference for larger absolute remaining capacity among near-ties,\n    # improving future packing flexibility.\n    score += 0.002 * rem\n\n    return score",
+  "strategy_text": "",
+  "step": 130,
+  "cumulative_tokens": 138017,
+  "search_mean_bins": 417.56,
+  "search_rel_diff_bf": -0.7935376574008018,
+  "code_hash": "1889a2fae01f255f",
+  "val_mean_bins": 418.44,
+  "val_rel_diff_bf": -0.7730614180697156
+}

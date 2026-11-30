@@ -1,0 +1,13 @@
+{
+  "arm": "C",
+  "seed": 202,
+  "code": "import numpy as np\n\n\ndef priority(item: float, bins: np.ndarray) -> np.ndarray:\n    r = bins - item  # >= 0\n\n    # Base: tightest fit\n    score = -r\n\n    # Snug reward scaled by item size\n    snug = np.clip(8.0 + 0.20 * item - r, 0.0, None)\n    score = score + 0.45 * snug\n\n    # Item-relative residual targets: r ~ k*item for k = 1, 2, 3\n    scale1 = 0.20 * item + 2.0\n    d1 = r - item\n    d2 = r - 2.0 * item\n    d3 = r - 3.0 * item\n    score = score + 0.85 * np.exp(-(d1 * d1) / (scale1 * scale1))\n    score = score + 0.45 * np.exp(-(d2 * d2) / (4.0 * scale1 * scale1))\n    score = score + 0.25 * np.exp(-(d3 * d3) / (9.0 * scale1 * scale1))\n\n    # Item-modular peak with sharper width and decaying weight\n    if item > 1e-9:\n        m = r / item\n        dm = np.abs(m - np.round(m))\n        width = 0.10 + 0.02 * item\n        weight = np.exp(-r / (6.0 * item + 20.0))\n        score = score + 0.55 * np.exp(-(dm * dm) / (width * width)) * weight\n\n    # Penalize tiny stranded leftovers\n    score = score - np.where((r > 1e-9) & (r < 3.0), 0.35 * (3.0 - r), 0.0)\n\n    # Penalize awkward mid-slack, scaled by item size\n    mid_hi = 0.18 * item + 12.0\n    mid = (r > 3.0) & (r < mid_hi)\n    score = score - np.where(mid, 0.38 * r, 0.0)\n\n    # Mild half-capacity pairing bonus\n    d50 = r - 50.0\n    score = score + 0.45 * np.exp(-(d50 * d50) / 60.0)\n\n    # Strong exact-fill bonus\n    score = np.where(r < 1e-9, score + 10.0, score)\n\n    return score",
+  "strategy_text": "Packing rule: Best-fit base with exact-fill bonus; multi-scale item-relative residual targets (r≈k·item for k=1..3), smooth item-modular peak, half-capacity pairing, and penalization of stranded tiny and awkward mid-slack leftovers.\nChange from parent: Add k=3 target, sharpen modular peak weight, and strengthen mid-slack penalty scaled by item; slightly reduce snug bonus to let complementarity dominate.\nExpected tradeoff: Better reuse across varied sizes; risk of over-penalizing mid-slack when few small items remain (parent mean 420.68).",
+  "step": 272,
+  "cumulative_tokens": 489959,
+  "search_mean_bins": 420.59,
+  "search_rel_diff_bf": -0.07365169874079408,
+  "code_hash": "ae39fbe314c97057",
+  "val_mean_bins": 421.38,
+  "val_rel_diff_bf": -0.07588332938107498
+}

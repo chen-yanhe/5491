@@ -1,0 +1,13 @@
+{
+  "arm": "C",
+  "seed": 404,
+  "code": "import numpy as np\n\n\ndef priority(item: float, bins: np.ndarray) -> np.ndarray:\n    residual = bins - item  # >= 0\n\n    # Narrow exact-fit peak; suppressed for large items to avoid over-closing.\n    exact_w = 0.35 + 0.003 * item\n    exact = np.exp(-(residual / exact_w) ** 2)\n    exact_gain = 0.70 * (1.0 - 0.4 * np.tanh((item - 50.0) / 15.0))\n\n    # Steep best-fit decay; tightest fit strongly preferred.\n    bf_scale = 0.34 + 0.010 * item\n    best_fit = np.exp(-residual / bf_scale)\n\n    # Small roomy-bin flexibility bonus for very large residuals.\n    flex_scale = 0.08 + 0.0018 * item\n    flexible = flex_scale * np.clip((residual - 65.0) / 35.0, 0.0, 1.0)\n\n    # Fragment penalty: strong for small items, weak for large.\n    frag_w = 0.16 * (1.0 - np.tanh((item - 45.0) / 12.0))\n    fragment = -frag_w * np.exp(-((residual - 10.0) / 7.0) ** 2)\n\n    score = exact_gain * exact + 1.9 * best_fit + flexible + fragment\n\n    # Tie-break: prefer tighter fit.\n    score -= 1e-6 * residual\n    return score.astype(np.float64)",
+  "strategy_text": "Packing rule: Best-fit decay dominates, with a narrow exact-fit peak only for small residuals, plus a mild size-scaled fragment penalty and a tiny roomy-flex bonus for large items; tight-fit tie-break.\nChange from parent: Narrow the exact-fit peak and weight it less for large items; steepen best-fit decay; make fragment penalty stronger for small items only.\nExpected tradeoff: Fewer over-closures and better big-item placement than v0 (417.36), risking slight loss of clean closures.",
+  "step": 306,
+  "cumulative_tokens": 494329,
+  "search_mean_bins": 417.23,
+  "search_rel_diff_bf": -0.8719410786409977,
+  "code_hash": "53ac8494caa852cb",
+  "val_mean_bins": 418.32,
+  "val_rel_diff_bf": -0.8015176665876205
+}

@@ -1,0 +1,13 @@
+{
+  "arm": "A",
+  "seed": 404,
+  "code": "import numpy as np\n\ndef priority(item: float, bins: np.ndarray) -> np.ndarray:\n    residual = bins - item\n\n    # Best-fit core: favor tight fits strongly.\n    score = 1.0 / (residual + 1e-9)\n\n    # Reward near-perfect fills.\n    score += 4.0 * np.exp(-18.0 * residual)\n\n    # Penalize unusable tiny slivers.\n    score -= 1.0 / (residual + 0.18)\n\n    # Prefer residuals that stay useful for common item sizes.\n    usable = np.clip(residual - 5.0, 0.0, 35.0)\n    score += 0.005 * usable\n\n    # Avoid leaving large residuals that waste fresh-bin capacity.\n    score -= 0.0011 * np.clip(residual - 52.0, 0.0, 48.0)\n\n    # Favor residuals close to the item size for pairing potential.\n    score += 0.022 * np.exp(-0.045 * (residual - item) ** 2)\n\n    # Secondary tightness term.\n    score += 0.4 / (residual + 0.6)\n\n    # Deterministic tie-breaker: prefer fuller bins.\n    score += 1e-6 * bins\n\n    return score.astype(np.float64)",
+  "strategy_text": "",
+  "step": 317,
+  "cumulative_tokens": 388112,
+  "search_mean_bins": 417.79,
+  "search_rel_diff_bf": -0.7388928486576282,
+  "code_hash": "74e27edd6eb1ec6a",
+  "val_mean_bins": 418.54,
+  "val_rel_diff_bf": -0.7493478776381238
+}

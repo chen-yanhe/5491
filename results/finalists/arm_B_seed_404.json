@@ -1,0 +1,13 @@
+{
+  "arm": "B",
+  "seed": 404,
+  "code": "import numpy as np\n\n\ndef priority(item: float, bins: np.ndarray) -> np.ndarray:\n    residual = bins - item\n    cap = 100.0\n    eps = 1e-12\n\n    # Dominant Best Fit ordering.\n    score = -residual / cap\n\n    # Sharp near-exact close bonus.\n    score += 0.9 * np.exp(-residual / 1.0)\n\n    # Pairing bonus: residual close to item enables clean two-item packing.\n    # Weighted more for larger items where pairing matters most.\n    pair_w = 0.15 + 0.45 * (item / cap)\n    score += pair_w * np.exp(-((residual - item) ** 2) / (0.35 * item * item + eps))\n\n    # Penalize dead slack (0 < residual < item): unusable by similar items.\n    # Peak penalty near residual = item/2, vanish at 0 and item.\n    band = np.clip(residual / (item + eps), 0.0, 1.0)\n    dead = band * (1.0 - band)\n    score -= 0.40 * 4.0 * dead\n\n    # Soft alignment to plausible future item sizes and reusable mid band.\n    targets = np.array([20.0, 25.0, 30.0, 34.0, 40.0, 50.0])\n    dist2 = np.min((residual[:, None] - targets[None, :]) ** 2, axis=1)\n    score += 0.10 * np.exp(-dist2 / 9.0)\n\n    usable = np.clip(residual / cap, 0.0, 1.0)\n    score += 0.10 * np.sin(np.pi * usable)\n\n    # Preserve flexibility for large items: mildly prefer larger residuals.\n    score += 0.03 * (item / cap) * (residual / cap)\n\n    return score.astype(np.float64)",
+  "strategy_text": "**STRATEGY:**  \nBlend Best Fit with a “pairing-aware” residual model. Primarily minimize residual, but add a sharp bonus when residual equals or nearly equals `item` (enabling natural pairing), strongly penalize tiny dead slack below `item`, and reward residuals near common item sizes / 50. Unlike parents, weight these terms by item scale so large items prefer clean partners. Hypothesis: fewer bins via reduced fragmentation and more exact pairings.",
+  "step": 340,
+  "cumulative_tokens": 494076,
+  "search_mean_bins": 417.67,
+  "search_rel_diff_bf": -0.7674031836540655,
+  "code_hash": "7e884a44ac1221b0",
+  "val_mean_bins": 418.52,
+  "val_rel_diff_bf": -0.7540905857244503
+}

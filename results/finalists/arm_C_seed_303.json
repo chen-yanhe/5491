@@ -1,0 +1,13 @@
+{
+  "arm": "C",
+  "seed": 303,
+  "code": "import numpy as np\n\n\ndef priority(item: float, bins: np.ndarray) -> np.ndarray:\n    residual = bins - item\n\n    # Best-fit base.\n    score = -residual\n\n    # Sharp exact-fit spike.\n    score += 30.0 * np.exp(-residual / 1.5)\n\n    # Pair completion: residual ~= item; wider for large items.\n    sigma = max(3.5, 0.12 * item + 0.05 * (100.0 - item))\n    pair_w = 21.0 + 0.50 * min(item, 100.0 - item)\n    score += pair_w * np.exp(-((residual - item) ** 2) / (2.0 * sigma * sigma))\n\n    # Complement: residual pairs with future item 100 - item.\n    target = 100.0 - item\n    score += 5.0 * np.exp(-((residual - target) ** 2) / (2.0 * 5.5 * 5.5))\n\n    # Gated sliver penalty: suppress tiny gaps that fragment bins.\n    sliver = np.clip((7.0 - residual) / 7.0, 0.0, 1.0)\n    sliver *= (1.0 - np.exp(-residual / 2.0))\n    score -= 5.0 * sliver\n\n    # Roomy-bin bonus, stronger for large items (keeps space for pairing).\n    roomy = residual / (residual + 25.0)\n    score += (0.8 + 0.02 * min(item, 100.0 - item)) * roomy * roomy\n\n    return score.astype(np.float64)",
+  "strategy_text": "Packing rule: Best-fit base with sharp exact-fit spike, item-scaled pair-completion peak at residual≈item, complement peak at 100−item, gated sliver penalty, and a roomy-bin bonus that strengthens for large items.\nChange from parent: Add a saturating roomy-bin bonus (v0's idea) scaled by item size, combined with v1's gated sliver penalty and wider pair-completion.\nExpected tradeoff: Large items leave roomy bins open for future pairing; risk of over-bonusing roomy bins on small items, mitigated by item-scaling.",
+  "step": 318,
+  "cumulative_tokens": 485047,
+  "search_mean_bins": 419.04,
+  "search_rel_diff_bf": -0.441910192444751,
+  "code_hash": "ac03aca40cf9b45c",
+  "val_mean_bins": 419.74,
+  "val_rel_diff_bf": -0.4647853924590893
+}

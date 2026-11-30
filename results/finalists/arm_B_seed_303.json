@@ -1,0 +1,13 @@
+{
+  "arm": "B",
+  "seed": 303,
+  "code": "import numpy as np\n\n\ndef priority(item: float, bins: np.ndarray) -> np.ndarray:\n    r = bins - item  # residual after placement, >= 0\n\n    # Sharp reward for near-perfect fills\n    perfect = 13.0 * np.exp(-r / 0.5)\n\n    # Item-adaptive dead zone: small items leave wasteful mid residuals\n    center = 14.0 - 0.08 * min(item, 100.0)\n    center = max(center, 4.0)\n    width = 6.0 + 0.02 * item\n    dead = np.exp(-((r - center) ** 2) / (2.0 * width ** 2))\n\n    # Concave versatility for larger residuals\n    useful = np.log1p(np.maximum(r, 0.0)) / np.log1p(100.0)\n\n    # Periodic resonance: reward residuals that can host common small items\n    # (multiples around 10-25) using a smooth cosine bump.\n    wave = 0.5 + 0.5 * np.cos(2.0 * np.pi * r / 12.0)\n    resonance = wave * np.clip(r / 30.0, 0.0, 1.0)\n\n    # Reward large versatile residuals\n    large = np.clip((r - 55.0) / 45.0, 0.0, 1.0)\n\n    # Mild best-fit tilt\n    tilt = -0.02 * r\n\n    return perfect - 7.0 * dead + 1.8 * useful + 0.7 * resonance + 0.9 * large + tilt",
+  "strategy_text": "Combine a very sharp exact-fill reward with a residual \"waste gap\" penalty tuned to the item size: after large items, mid residuals are acceptable, but after small items they strand capacity. Reward residuals near useful item sizes via a periodic bump (favoring residuals that can absorb common small items), and add a concave versatility term plus a mild Best-Fit tilt. Hypothesis: item-adaptive gap shaping plus periodic residual resonance reduces fragmentation versus parents.",
+  "step": 227,
+  "cumulative_tokens": 335213,
+  "search_mean_bins": 416.66,
+  "search_rel_diff_bf": -1.007365169874068,
+  "code_hash": "3c8b084a152fe498",
+  "val_mean_bins": 417.66,
+  "val_rel_diff_bf": -0.9580270334360834
+}

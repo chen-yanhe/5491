@@ -1,0 +1,13 @@
+{
+  "arm": "A",
+  "seed": 101,
+  "code": "import numpy as np\nimport math\n\n\ndef priority(item: float, bins: np.ndarray) -> np.ndarray:\n    C = 100.0\n    bins = np.asarray(bins, dtype=np.float64)\n    residual = bins - item\n\n    # Core best-fit: prefer smallest residual.\n    score = -residual\n\n    # Strong reward for exact fills and very tight fits.\n    score += 30000.0 * (residual < 1e-9)\n    score += 1800.0 * np.exp(-12.0 * residual)\n    score += 250.0 * np.exp(-2.0 * residual)\n\n    # Penalize stranding small gaps below the item size.\n    small_gap = np.where(residual < item, residual, 0.0)\n    score -= (14.0 + 9.0 * (item / C)) * small_gap\n\n    # Penalize near-miss residuals just below the item size.\n    score -= 25.0 * np.exp(-2.5 * np.abs(residual - item))\n\n    # Reward residuals aligned with useful divisors.\n    r = residual\n    useful = np.zeros_like(r)\n    for m in (1.0, 2.0, 5.0, 10.0, 20.0, 25.0, 50.0):\n        d = np.abs(r - np.round(r / m) * m)\n        useful = np.maximum(useful, np.exp(-3.5 * d))\n    usable_mask = np.where(residual >= item, 1.0, 0.15)\n    score += 5.5 * useful * usable_mask\n\n    # Reward ability to fit another item of same size.\n    score += 5.0 * (residual >= item - 1e-9)\n\n    # Reward integer-ish residuals (good for unit/mixed packing).\n    frac = np.abs(r - np.round(r))\n    score += 1.5 * np.exp(-6.0 * frac)\n\n    # Mild preference for fuller bins.\n    score += 7e-3 * (C - bins)\n\n    return score.astype(np.float64)",
+  "strategy_text": "",
+  "step": 219,
+  "cumulative_tokens": 319547,
+  "search_mean_bins": 418.63,
+  "search_rel_diff_bf": -0.5393205036825807,
+  "code_hash": "e6fecc9e47b3b7a2",
+  "val_mean_bins": 419.46,
+  "val_rel_diff_bf": -0.5311833056675384
+}

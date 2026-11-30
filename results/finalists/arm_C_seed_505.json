@@ -1,0 +1,13 @@
+{
+  "arm": "C",
+  "seed": 505,
+  "code": "import numpy as np\n\ndef priority(item: float, bins: np.ndarray) -> np.ndarray:\n    residual = bins - item  # >= 0\n\n    # Best-fit base\n    score = -residual\n\n    # Sharp exact / near-exact fit reward\n    score += 14.0 * np.exp(-(residual * residual) / 1.2)\n\n    # Size factor 0..1 (small -> 0, large -> 1)\n    s = min(1.0, item / 40.0)\n\n    # Similar-size pairing: residual ~ item\n    d1 = residual - item\n    pair_w = 4.0 + 2.0 * s\n    score += pair_w * np.exp(-(d1 * d1) / 6.0)\n\n    # Complement target: residual ~ 100 - item (pair big with big, mid with mid)\n    target = 100.0 - item\n    d2 = residual - target\n    comp_w = 2.0 + 5.0 * s\n    score += comp_w * np.exp(-(d2 * d2) / (8.0 + 6.0 * s))\n\n    # Small items: top off nearly-full bins\n    if item < 20.0:\n        w = 1.0 - item / 20.0\n        score += 3.0 * w * np.exp(-residual / 4.0)\n\n    return score",
+  "strategy_text": "Packing rule: Best-fit base with sharp exact-fit reward, size-adaptive pairing (residual≈item) and complement (100−item) bonuses, plus a scaled small-item top-off term; weights and widths vary by item size.\nChange from parent: Merge v0's chain bonus and v1's complement, use continuous size-dependent weights instead of hard thresholds, and add a gentle mid-size complement so pairing works across all scales.\nExpected tradeoff: Smoother behavior across item sizes reduces misled targets; risk of diluting the strong exact-fit signal. Should edge past 420.850.",
+  "step": 256,
+  "cumulative_tokens": 395368,
+  "search_mean_bins": 420.86,
+  "search_rel_diff_bf": -0.009503444998803427,
+  "code_hash": "a73d362cd43ef943",
+  "val_mean_bins": 421.68,
+  "val_rel_diff_bf": -0.004742708086312974
+}

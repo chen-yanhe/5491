@@ -1,0 +1,28 @@
+{
+  "arm": "A",
+  "seed": 303,
+  "token_budget": 500000,
+  "cumulative_tokens": 502024,
+  "total_prompt_tokens": 330298,
+  "total_completion_tokens": 143021,
+  "total_repair_tokens": 28705,
+  "total_llm_calls": 310,
+  "total_repair_calls": 13,
+  "total_candidates": 297,
+  "valid_first_try": 284,
+  "valid_after_repair": 6,
+  "failed_candidates": 7,
+  "valid_rate": 0.9764309764309764,
+  "first_try_valid_rate": 0.9562289562289562,
+  "total_cost_usd": 0.264724,
+  "elapsed_seconds": 2120.47,
+  "model_versions": [
+    "deepseek-flash"
+  ],
+  "search_bf_mean_bins": 420.9,
+  "search_ff_mean_bins": 422.69,
+  "best_search_mean_bins": 418.02,
+  "best_search_rel_diff_bf": -0.6842480399144679,
+  "best_search_step": 278,
+  "log_path": "D:\\PythonProject\\5491\\results\\runs\\arm_A_seed_303.jsonl"
+}

@@ -1,0 +1,13 @@
+{
+  "arm": "B",
+  "seed": 505,
+  "code": "import numpy as np\n\n\ndef priority(item: float, bins: np.ndarray) -> np.ndarray:\n    r = bins - item  # residual >= 0\n    cap = 100.0\n\n    # Dominant Best-Fit core: smaller residual strongly preferred.\n    tight = 4.0 * np.exp(-(r * r) / 2.0)\n\n    # Twin-slot reuse: residual can host another copy of this item.\n    twin_ok = (r >= item).astype(np.float64)\n    twin = 1.2 * np.exp(-((r - item) ** 2) / (0.04 * item * item + 1.0)) * twin_ok\n\n    # Clean-fraction bonus: residual near cap/k packs well later.\n    frac = np.zeros_like(r)\n    for k in (1.0, 2.0, 3.0, 4.0):\n        tgt = cap / k\n        frac = np.maximum(frac, np.exp(-((r - tgt) ** 2) / (0.01 * cap * cap + 1.0)))\n    frac_bonus = 0.25 * frac * (r > 0.5)\n\n    # Dead-slot penalty: residual just below item can't host a twin.\n    dead = -0.8 * np.exp(-((r - 0.5 * item) ** 2) / (0.03 * item * item + 1.0))\n    dead *= (r > 0.1) & (r < item)\n\n    # Mild preference for larger free space to avoid fragmenting big bins.\n    big = 0.003 * r\n\n    # Deterministic best-fit tiebreak: tighter residual wins.\n    tie = -2.0e-3 * r\n\n    return (tight + twin + frac_bonus + dead + big + tie).astype(np.float64)",
+  "strategy_text": "Use a dominant Best-Fit residual term (smaller residual strongly preferred). Add a *matching* prior: reward residuals that exactly equal `item` (enabling a twin placement) and residuals that equal simple capacity fractions. Penalize \"dead\" residuals just below `item` that cannot host a second copy. Keep shaping mild so tight fits still dominate; a small larger-space bonus and deterministic tie-break handle near-equal cases. Hypothesis: sharper twin-slot and dead-zone signals should reduce fragmentation versus parents.",
+  "step": 207,
+  "cumulative_tokens": 308208,
+  "search_mean_bins": 417.54,
+  "search_rel_diff_bf": -0.7982893799002037,
+  "code_hash": "a9db7a96872dc236",
+  "val_mean_bins": 418.22,
+  "val_rel_diff_bf": -0.8252312070191988
+}
