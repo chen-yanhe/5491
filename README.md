@@ -13,7 +13,7 @@ We compare three strictly controlled experimental arms under identical seed heur
 - **Arm B (Free-form description)**: Code paired with a free-form natural-language strategy description (≤ 80 words).
 - **Arm C (Structured strategy card)**: Code paired with a structured strategy card (≤ 80 words) containing three fixed fields: `Packing rule`, `Change from parent`, and `Expected tradeoff`.
 
-**Key Empirical Finding**: Under a fixed 500k-token budget, **Arm B** (`-0.781% ± 0.206%` vs. Best Fit on Weibull Test; `-1.014% ± 0.374%` on Uniform) significantly outperforms both **Arm A** (`-0.552% ± 0.327%`) and **Arm C** (`-0.381% ± 0.356%`). Natural-language planning eliminates repair waste (`99.9%` vs. `96.8%` first-try validity) and shortens generated code so net token overhead is <1%, while rigid 3-field structuring induces conservative incrementalism (`parent_code_sim = 0.426` vs. `0.340` in B) and 80-word schema truncation (`20.4%` vs. `6.6%`).
+**Key Empirical Finding**: Under a fixed 500k-token budget (15 main runs = 4,891 LLM calls, 7,516,527 total tokens including repairs, ~\$3.76 USD), **Arm B** achieves the lowest mean bin count on both Weibull Test (`-0.781% ± 0.206%` vs. Best Fit) and Uniform (`-1.014% ± 0.374%`), compared with **Arm A** (`-0.552% ± 0.327%`) and **Arm C** (`-0.381% ± 0.356%`). Using the search seed (`n = 5`) as the experimental unit, the primary **C − B** contrast favors Arm B on Weibull Test (`+0.400%`, 95% bootstrap CI `[+0.134%, +0.627%]`, paired t-test `p = 0.044`; Uniform `p = 0.150`), whereas **B − A** (`-0.229%`, 95% CI `[-0.558%, +0.102%]`, `p = 0.296`) is not resolved at the seed level despite Arm B winning on 4/5 seeds. Natural-language planning eliminates repair waste (`99.9%` vs. `96.8%` first-try validity) and shortens generated code so net token overhead is <1%, while rigid 3-field structuring induces conservative incrementalism (`parent_code_sim = 0.426` vs. `0.340` in B) and 80-word schema truncation (`20.4%` vs. `6.6%`).
 
 ## Environment Setup
 
@@ -69,7 +69,7 @@ cp .env.example .env
 │   └── figures/                  # Publication-ready PDF and PNG figures
 └── report/
     ├── final_report.docx         # Editable formatted final report
-    └── final_report.pdf          # Final submitted 4-page PDF report (+ references)
+    └── final_report.pdf          # Final submitted PDF report (5 pages + references)
 ```
 
 ## Exact Reproduction Commands
@@ -103,7 +103,7 @@ python scripts/run_search.py --mock --arms A B C --seeds 101 202 --budget 6000 -
 python scripts/evaluate_finalists.py
 ```
 Expected output:
-- `weibull_test`: Arm A `-0.552% ± 0.327%`, Arm B `-0.781% ± 0.206%`, Arm C `-0.381% ± 0.356%` (`C - B = +0.399% [+0.378%, +0.422%]`, `B - A = -0.228% [-0.248%, -0.208%]`)
+- `weibull_test`: Arm A `-0.552% ± 0.327%`, Arm B `-0.781% ± 0.206%`, Arm C `-0.381% ± 0.356%` (by-seed 95% CIs: `C - B = +0.400% [+0.134%, +0.627%]`, `p = 0.044`; `B - A = -0.229% [-0.558%, +0.102%]`, `p = 0.296`; by-instance 95% CIs: `C - B = +0.399% [+0.378%, +0.422%]`, `B - A = -0.228% [-0.248%, -0.208%]`)
 - `uniform_test`: Arm A `-0.793% ± 0.598%`, Arm B `-1.014% ± 0.374%`, Arm C `-0.585% ± 0.571%`
 - `or_library_test`: Arm A `-0.475% ± 0.367%`, Arm B `-0.516% ± 0.471%`, Arm C `-0.368% ± 0.337%`
 - Writes `results/finalists/*.json`, `results/summaries/{val_curves,run_diagnostics,test_results,card_code_audit_sample}.json`.
@@ -113,3 +113,9 @@ Expected output:
 python scripts/make_figures.py
 ```
 Expected output: writes `results/figures/fig1_val_curve.{pdf,png}`, `fig2_test_generalization.{pdf,png}`, `fig3_search_efficiency.{pdf,png}`, and `results/summaries/tables_summary.md`.
+
+### Step 5 (Optional): Rebuild Formatted DOCX & PDF Report (~15s; requires LibreOffice)
+```bash
+python scripts/build_report.py
+```
+Set the `SOFFICE_EXE` environment variable if `soffice` is not on your system `PATH`. Expected output: regenerates `report/final_report.docx` and `report/final_report.pdf` (5 pages excluding references + page 6 references; A4, Times New Roman 12 pt, 2.5 cm margins).

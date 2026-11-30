@@ -5,3 +5,4 @@ matplotlib>=3.8.0
 requests>=2.31.0
 python-dotenv>=1.0.0
 pytest>=8.0.0
+pymupdf>=1.24.0
